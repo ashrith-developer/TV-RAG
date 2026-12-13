@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Topological Void RAG Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;800&family=Space+Grotesk:wght@400;600&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/3d-force-graph"></script>
+  <script src="https://unpkg.com/force-graph"></script>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: #06090e;
+      color: #e2e8f0;
+      font-family: 'Outfit', sans-serif;
+    }
+    
+    #graph-container {
+      width: 100vw;
+      height: 100vh;
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 1;
+    }
+    
+    /* Input Control Panel */
+    .control-panel {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      width: 420px;
+      z-index: 10;
+      background: rgba(8, 12, 20, 0.85);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      box-shadow: 0 12px 40px 0 rgba(0, 0, 0, 0.7);
+      padding: 24px;
+      box-sizing: border-box;
+      transition: all 0.3s ease;
+    }
+    
+    .panel-header h1 {
+      margin: 0;
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 24px;
+      font-weight: 600;
+      letter-spacing: -0.5px;
+      background: linear-gradient(135deg, #a78bfa 0%, #38bdf8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    
+    .panel-header p {
+      margin: 6px 0 20px 0;
+      font-size: 13px;
+      color: #94a3b8;
+    }
+    
+    .form-group {
+      margin-bottom: 16px;
+    }
+    
+    .form-group label {
+      display: block;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #38bdf8;
+      margin-bottom: 8px;
+      font-weight: 600;
+    }
+    
+    .form-control {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      padding: 10px 14px;
+      color: #fff;
+      font-family: 'Outfit', sans-serif;
+      font-size: 14px;
+      box-sizing: border-box;
+      transition: all 0.2s;
+    }
+    
+    .form-control:focus {
+      outline: none;
+      border-color: #38bdf8;
+      background: rgba(255, 255, 255, 0.06);
+    }
+    
+    .btn-submit {
+      width: 100%;
+      background: linear-gradient(135deg, #7c3aed 0%, #0284c7 100%);
+      border: none;
+      border-radius: 8px;
+      padding: 12px;
+      color: #fff;
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 600;
+      font-size: 15px;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(124, 58, 237, 0.3);
+      transition: all 0.2s;
+    }
+    
+    .btn-submit:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px rgba(124, 58, 237, 0.4);
+      filter: brightness(1.1);
+    }
+    
+    .btn-submit:active {
+      transform: translateY(1px);
+    }
+    
+    /* Results Sidebar Dashboard */
+    .dashboard {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      width: 440px;
+      max-height: calc(100vh - 40px);
+      z-index: 9;
+      background: rgba(8, 12, 20, 0.85);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      box-shadow: 0 12px 40px 0 rgba(0, 0, 0, 0.6);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transform: translateX(-480px);
+      opacity: 0;
+      transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    
+    .dashboard.show {
+      transform: translateX(0);
+      opacity: 1;
+    }
+    
+    .dashboard-header {
+      padding: 20px 24px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(15, 23, 42, 0.2);
+    }
+    
+    .dashboard-header h2 {
+      margin: 0;
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 20px;
+      font-weight: 600;
+      background: linear-gradient(135deg, #a78bfa 0%, #38bdf8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    
+    .btn-back {
+      background: none;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 6px;
+      color: #94a3b8;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    
+    .btn-back:hover {
+      color: #fff;
+      border-color: #38bdf8;
+      background: rgba(56, 189, 248, 0.05);
+    }
+    
+    .content-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+    }
+    
+    .section-title {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: #38bdf8;
+      margin-bottom: 12px;
+      margin-top: 24px;
+      font-weight: 600;
+    }
+    
+    .section-title:first-of-type {
+      margin-top: 0;
+    }
+    
+    .query-card {
+      background: rgba(255, 255, 255, 0.02);
+      border-radius: 12px;
+      padding: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.04);
+    }
+    
+    .trajectory-flow {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    
+    .domain-badge {
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 11.5px;
+      font-weight: 600;
+      max-width: 160px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    
+    .domain-source {
+      background: rgba(167, 139, 250, 0.12);
+      color: #c084fc;
+      border: 1px solid rgba(167, 139, 250, 0.25);
+    }
+    
+    .domain-target {
+      background: rgba(56, 189, 248, 0.12);
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.25);
+    }
+    
+    .flow-arrow {
+      color: #64748b;
+      font-weight: bold;
+    }
+    
+    .hop-item {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.04);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    
+    .hop-item:hover {
+      background: rgba(255, 255, 255, 0.05);
+      border-color: rgba(56, 189, 248, 0.25);
+      transform: translateX(4px);
+    }
+    
+    .hop-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    
+    .hop-badge {
+      background: rgba(234, 179, 8, 0.15);
+      color: #facc15;
+      border: 1px solid rgba(234, 179, 8, 0.3);
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 600;
+    }
+    
+    .hop-title {
+      font-weight: 600;
+      font-size: 13.5px;
+      color: #f8fafc;
+    }
+    
+    .hop-theory {
+      font-size: 12.5px;
+      color: #94a3b8;
+      line-height: 1.5;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+    
+    .hop-item.active {
+      background: rgba(56, 189, 248, 0.08);
+      border-color: rgba(56, 189, 248, 0.4);
+    }
+    
+    .hop-item.active .hop-theory {
+      -webkit-line-clamp: unset;
+      color: #cbd5e1;
+    }
+    
+    /* Framework Cards */
+    .framework-card {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.04) 0%, rgba(167, 139, 250, 0.04) 100%);
+      border: 1px solid rgba(56, 189, 248, 0.15);
+      border-radius: 12px;
+      padding: 16px;
+      margin-top: 10px;
+    }
+    
+    .framework-text {
+      font-size: 13px;
+      color: #cbd5e1;
+      line-height: 1.65;
+      white-space: pre-line;
+    }
+    
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 20px;
+      margin-bottom: 4px;
+    }
+    
+    .status-validated {
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+    
+    .status-invalidated {
+      background: rgba(239, 68, 68, 0.15);
+      color: #f87171;
+      border: 1px solid rgba(239, 68, 68, 0.3);
+    }
+    
+    /* Interactive Detail Drawer */
+    .detail-panel {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      width: 400px;
+      max-height: calc(100vh - 40px);
+      overflow-y: auto;
+      background: rgba(8, 12, 20, 0.85);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 12px 40px 0 rgba(0, 0, 0, 0.6);
+      z-index: 10;
+      transition: all 0.3s ease;
+      display: none;
+    }
+    
+    .detail-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 14px;
+    }
+    
+    .detail-type {
+      font-size: 9.5px;
+      text-transform: uppercase;
+      font-weight: 600;
+      letter-spacing: 1px;
+      padding: 3px 8px;
+      border-radius: 4px;
+    }
+    
+    .type-source { background: rgba(167, 139, 250, 0.2); color: #c084fc; }
+    .type-target { background: rgba(56, 189, 248, 0.2); color: #38bdf8; }
+    .type-hop { background: rgba(250, 204, 21, 0.2); color: #facc15; }
+    .type-boundary { background: rgba(52, 211, 153, 0.2); color: #34d399; }
+    .type-background { background: rgba(148, 163, 184, 0.2); color: #94a3b8; }
+    
+    .detail-title {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 18px;
+      font-weight: 600;
+      margin: 0;
+      color: #ffffff;
+      line-height: 1.4;
+    }
+    
+    .detail-body {
+      font-size: 13.5px;
+      color: #cbd5e1;
+      line-height: 1.6;
+    }
+    
+    .btn-close {
+      background: none;
+      border: none;
+      color: #64748b;
+      cursor: pointer;
+      font-size: 20px;
+      padding: 0;
+      line-height: 1;
+    }
+    
+    .btn-close:hover {
+      color: #ffffff;
+    }
+    
+    /* Footer View controls */
+    .controls {
+      position: absolute;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: none;
+      gap: 12px;
+      background: rgba(8, 12, 20, 0.6);
+      backdrop-filter: blur(10px);
+      padding: 8px 18px;
+      border-radius: 30px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    
+    .btn-control {
+      background: none;
+      border: none;
+      color: #94a3b8;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 14px;
+      border-radius: 20px;
+      transition: all 0.2s;
+    }
+    
+    .btn-control:hover {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.05);
+    }
+    
+    .btn-control.active {
+      color: #080b11;
+      background: #38bdf8;
+    }
+    
+    /* Fullscreen Loading Overlay */
+    .loading-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 100;
+      background: rgba(6, 9, 14, 0.9);
+      backdrop-filter: blur(10px);
+      display: none;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      transition: all 0.3s ease;
+    }
+    
+    .spinner {
+      width: 60px;
+      height: 60px;
+      border: 4px solid rgba(56, 189, 248, 0.1);
+      border-left-color: #38bdf8;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin-bottom: 24px;
+    }
+    
+    .loading-title {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 20px;
+      font-weight: 600;
+      margin: 0 0 8px 0;
+      color: #ffffff;
+    }
+    
+    .loading-status {
+      font-size: 14px;
+      color: #94a3b8;
+      margin: 0;
+    }
+    
+    /* Welcome/Empty State */
+    .welcome-container {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 2;
+      text-align: center;
+      max-width: 600px;
+      padding: 40px;
+      background: rgba(8, 12, 20, 0.5);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      backdrop-filter: blur(16px);
+      border-radius: 24px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    }
+    
+    .welcome-logo {
+      font-size: 48px;
+      margin-bottom: 16px;
+      background: linear-gradient(135deg, #a78bfa 0%, #38bdf8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+    }
+    
+    .welcome-container p {
+      font-size: 16px;
+      line-height: 1.6;
+      color: #94a3b8;
+      margin-bottom: 24px;
+    }
+    
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+  </style>
+</head>
+<body>
+
+  <div id="graph-container"></div>
+  
+  <!-- Welcome Screen -->
+  <div class="welcome-container" id="welcome-screen">
+    <div class="welcome-logo">Topological Void RAG</div>
+    <p>Discover research gaps between distinct scientific domains. Enter your source and target fields in the control panel on the left to map the vector space, extract boundary papers, and synthesize a unifying theoretical framework.</p>
+    <div style="font-size: 12px; color: #64748b; font-family: 'Space Grotesk', sans-serif; letter-spacing: 1px; text-transform: uppercase;">Awaiting Query Input</div>
+  </div>
+  
+  <!-- Form Control Panel -->
+  <div class="control-panel" id="input-panel">
+    <div class="panel-header">
+      <h1>Topological Void RAG</h1>
+      <p>Scientific Gap Finder & Web Synthesizer</p>
+    </div>
+    <form id="rag-form" onsubmit="runTraversal(event)">
+      <div class="form-group">
+        <label for="source">Source Domain</label>
+        <input type="text" id="source" class="form-control" placeholder="e.g. quantum computing" required>
+      </div>
+      <div class="form-group">
+        <label for="target">Target Domain</label>
+        <input type="text" id="target" class="form-control" placeholder="e.g. human genome mapping" required>
+      </div>
+      <div class="form-group">
+        <label for="hops">Theoretical Hops</label>
+        <select id="hops" class="form-control">
+          <option value="2">2 Hops</option>
+          <option value="3" selected>3 Hops (Recommended)</option>
+          <option value="4">4 Hops</option>
+          <option value="5">5 Hops</option>
+        </select>
+      </div>
+      <button type="submit" class="btn-submit">Run Geodesic Traversal</button>
+    </form>
+  </div>
+  
+  <!-- Results Dashboard Sidebar -->
+  <div class="dashboard" id="result-dashboard">
+    <div class="dashboard-header">
+      <h2>Traversal Results</h2>
+      <button class="btn-back" onclick="resetUI()">New Query</button>
+    </div>
+    
+    <div class="content-scroll">
+      <div class="section-title">Query Trajectory</div>
+      <div class="query-card">
+        <div class="trajectory-flow">
+          <span class="domain-badge domain-source" id="val-source">Source</span>
+          <span class="flow-arrow">&rarr;</span>
+          <span class="domain-badge domain-target" id="val-target">Target</span>
+        </div>
+        <div id="val-status"></div>
+      </div>
+      
+      <div class="section-title">Traversal Steps</div>
+      <div id="hops-list"></div>
+      
+      <div class="section-title">Grand Unified Framework</div>
+      <div class="framework-card">
+        <div class="framework-text" id="val-framework">Synthesizing...</div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- Detailed Node Drawer -->
+  <div class="detail-panel" id="detail-panel">
+    <div class="detail-header">
+      <span class="detail-type" id="node-type">Node</span>
+      <button class="btn-close" onclick="closeDetails()">&times;</button>
+    </div>
+    <h3 class="detail-title" id="node-title">Title</h3>
+    <hr style="border: none; border-top: 1px solid rgba(255,255,255,0.08); margin: 12px 0;">
+    <div class="detail-body" id="node-body">Body text</div>
+  </div>
+  
+  <!-- 3D/2D View Controls -->
+  <div class="controls" id="view-controls">
+    <button class="btn-control active" id="btn-3d" onclick="setDimension('3D')">3D Galaxy</button>
+    <button class="btn-control" id="btn-2d" onclick="setDimension('2D')">2D Map</button>
+    <button class="btn-control" onclick="resetCamera()">Reset View</button>
+  </div>
+  
+  <!-- Loading Overlay -->
+  <div class="loading-overlay" id="loading-overlay">
+    <div class="spinner"></div>
+    <div class="loading-title">Initiating Traversal</div>
+    <div class="loading-status" id="loading-status">Analyzing literature manifold...</div>
+  </div>
+
+  <script>
+    let graphData = null;
+    let currentDimension = '3D';
+    let Graph = null;
+    
+    const colors = {
+      source: '#a78bfa',
+      target: '#38bdf8',
+      hop: '#facc15',
+      boundary: '#34d399',
+      background: '#475569'
+    };
+    
+    // Progressive loading phrases
+    const loadingPhrases = [
+      "Initializing SentenceTransformer encoders...",
+      "Mapping scientific universe manifold...",
+      "Executing SLERP geodesic traversal across high-dimensional space...",
+      "Searching FAISS index for local literature sparse zones...",
+      "Extracting boundary literature clusters bordering research voids...",
+      "Querying Groq LLM to fill local voids with creative theory...",
+      "Applying dynamic momentum re-anchoring to query trajectory...",
+      "Synthesizing intermediate steps into Grand Unifying Framework...",
+      "Spinning up abductive peer-review falsification check...",
+      "Building multi-dimensional NetworkX knowledge graph..."
+    ];
+    
+    let loadingInterval = null;
+    
+    function showLoading() {
+      document.getElementById('loading-overlay').style.display = 'flex';
+      let phraseIdx = 0;
+      document.getElementById('loading-status').innerText = loadingPhrases[phraseIdx];
+      loadingInterval = setInterval(() => {
+        phraseIdx = (phraseIdx + 1) % loadingPhrases.length;
+        document.getElementById('loading-status').innerText = loadingPhrases[phraseIdx];
+      }, 2500);
+    }
+    
+    function hideLoading() {
+      clearInterval(loadingInterval);
+      document.getElementById('loading-overlay').style.display = 'none';
+    }
+    
+    async function runTraversal(e) {
+      e.preventDefault();
+      
+      const sourceVal = document.getElementById('source').value;
+      const targetVal = document.getElementById('target').value;
+      const hopsVal = document.getElementById('hops').value;
+      
+      showLoading();
+      
+      try {
+        const response = await fetch('/api/traverse', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            source: sourceVal,
+            target: targetVal,
+            hops: hopsVal
+          })
+        });
+        
+        const data = await response.json();
+        hideLoading();
+        
+        if (data.error) {
+          alert("Error: " + data.error);
+          return;
+        }
+        
+        // Hide welcome screen, hide input form panel
+        document.getElementById('welcome-screen').style.display = 'none';
+        document.getElementById('input-panel').style.display = 'none';
+        
+        // Populate results and display result dashboard
+        populateDashboard(data);
+        document.getElementById('result-dashboard').classList.add('show');
+        document.getElementById('view-controls').style.display = 'flex';
+        
+        // Render graph
+        graphData = data.graph;
+        initGraph('3D');
+        
+      } catch (err) {
+        hideLoading();
+        alert("Failed to connect to the server: " + err);
+      }
+    }
+    
+    function populateDashboard(data) {
+      const history = data.traversal_history;
+      
+      document.getElementById('val-source').innerText = history.source.text;
+      document.getElementById('val-source').title = history.source.text;
+      document.getElementById('val-target').innerText = history.target.text;
+      document.getElementById('val-target').title = history.target.text;
+      document.getElementById('val-framework').innerText = data.grand_framework;
+      
+      const statusEl = document.getElementById('val-status');
+      const val = data.validation_status;
+      if (val.is_valid) {
+        statusEl.innerHTML = `<div class="status-badge status-validated" style="margin-top:10px;">● Verified Plausible</div><p style="font-size:12px;color:#94a3b8;margin:6px 0 0 0;line-height:1.4;">${val.text}</p>`;
+      } else {
+        statusEl.innerHTML = `<div class="status-badge status-invalidated" style="margin-top:10px;">● Invalidation Warning</div><p style="font-size:12px;color:#f87171;margin:6px 0 0 0;line-height:1.4;">${val.text}</p>`;
+      }
+      
+      // Hops List
+      const listEl = document.getElementById('hops-list');
+      listEl.innerHTML = '';
+      history.hops.forEach(hop => {
+        const item = document.createElement('div');
+        item.className = 'hop-item';
+        item.id = `hop-item-${hop.hop_index}`;
+        item.onclick = () => focusHop(hop.hop_index);
+        item.innerHTML = `
+          <div class="hop-header">
+            <span class="hop-title">Step ${hop.hop_index}: literature gap</span>
+            <span class="hop-badge">Hop ${hop.hop_index}</span>
+          </div>
+          <div class="hop-theory">${hop.theory}</div>
+        `;
+        listEl.appendChild(item);
+      });
+    }
+    
+    function initGraph(dim) {
+      const container = document.getElementById('graph-container');
+      container.innerHTML = '';
+      
+      if (!graphData) return;
+      
+      if (dim === '3D') {
+        Graph = ForceGraph3D()(container)
+          .graphData(graphData)
+          .nodeId('id')
+          .nodeVal(node => {
+            if (node.type === 'source' || node.type === 'target') return 16;
+            if (node.type === 'hop') return 12;
+            if (node.type === 'boundary') return 8;
+            return 4;
+          })
+          .nodeColor(node => colors[node.type] || '#ffffff')
+          .nodeLabel('label')
+          .linkLabel(link => `${link.link_type} edge`)
+          .linkColor(link => {
+            if (link.link_type === 'trajectory') return '#eab308';
+            if (link.link_type === 'boundary') return 'rgba(52, 211, 153, 0.4)';
+            return 'rgba(255, 255, 255, 0.08)';
+          })
+          .linkWidth(link => {
+            if (link.link_type === 'trajectory') return 3.5;
+            if (link.link_type === 'boundary') return 1.5;
+            return 0.8;
+          })
+          .linkDirectionalParticles(link => link.link_type === 'trajectory' ? 4 : 0)
+          .linkDirectionalParticleSpeed(0.015)
+          .linkDirectionalParticleWidth(3.0)
+          .linkDirectionalParticleColor(() => '#facc15')
+          .onNodeClick(node => showDetails(node))
+          .onNodeHover(node => {
+            container.style.cursor = node ? 'pointer' : 'default';
+          });
+          
+        setTimeout(() => {
+          Graph.cameraPosition({ z: 150 }, { x: 0, y: 0, z: 0 }, 1000);
+        }, 300);
+      } else {
+        Graph = ForceGraph()(container)
+          .graphData(graphData)
+          .nodeId('id')
+          .nodeVal(node => {
+            if (node.type === 'source' || node.type === 'target') return 10;
+            if (node.type === 'hop') return 8;
+            if (node.type === 'boundary') return 6;
+            return 3;
+          })
+          .nodeColor(node => colors[node.type] || '#ffffff')
+          .nodeLabel('label')
+          .linkColor(link => {
+            if (link.link_type === 'trajectory') return '#eab308';
+            if (link.link_type === 'boundary') return 'rgba(52, 211, 153, 0.4)';
+            return 'rgba(255, 255, 255, 0.08)';
+          })
+          .linkWidth(link => {
+            if (link.link_type === 'trajectory') return 3;
+            if (link.link_type === 'boundary') return 1.5;
+            return 0.8;
+          })
+          .linkDirectionalParticles(link => link.link_type === 'trajectory' ? 4 : 0)
+          .linkDirectionalParticleSpeed(0.015)
+          .linkDirectionalParticleWidth(3)
+          .linkDirectionalParticleColor(() => '#facc15')
+          .onNodeClick(node => showDetails(node))
+          .onNodeHover(node => {
+            container.style.cursor = node ? 'pointer' : 'default';
+          });
+      }
+    }
+    
+    function setDimension(dim) {
+      if (dim === currentDimension) return;
+      currentDimension = dim;
+      
+      document.getElementById('btn-3d').classList.toggle('active', dim === '3D');
+      document.getElementById('btn-2d').classList.toggle('active', dim === '2D');
+      
+      initGraph(dim);
+    }
+    
+    function resetCamera() {
+      if (!Graph) return;
+      if (currentDimension === '3D') {
+        Graph.cameraPosition({ x: 0, y: 0, z: 150 }, { x: 0, y: 0, z: 0 }, 800);
+      } else {
+        Graph.zoomToFit(800);
+      }
+    }
+    
+    function focusHop(hopIndex) {
+      document.querySelectorAll('.hop-item').forEach(el => el.classList.remove('active'));
+      document.getElementById(`hop-item-${hopIndex}`).classList.add('active');
+      
+      const hopNodeId = `hop_${hopIndex}`;
+      const hopNode = graphData.nodes.find(n => n.id === hopNodeId);
+      
+      if (hopNode) {
+        showDetails(hopNode);
+        
+        if (currentDimension === '3D') {
+          const distance = 50;
+          const distRatio = 1 + distance/Math.hypot(hopNode.x, hopNode.y, hopNode.z);
+          Graph.cameraPosition(
+            { x: hopNode.x * distRatio, y: hopNode.y * distRatio, z: hopNode.z * distRatio },
+            { x: hopNode.x, y: hopNode.y, z: hopNode.z },
+            1200
+          );
+        } else {
+          Graph.centerAt(hopNode.x, hopNode.y, 1000);
+          Graph.zoom(4, 1000);
+        }
+      }
+    }
+    
+    function showDetails(node) {
+      const panel = document.getElementById('detail-panel');
+      const title = document.getElementById('node-title');
+      const type = document.getElementById('node-type');
+      const body = document.getElementById('node-body');
+      
+      type.className = `detail-type type-${node.type}`;
+      type.innerText = node.type.toUpperCase();
+      title.innerText = node.label;
+      
+      let bodyHtml = '';
+      if (node.type === 'hop') {
+        bodyHtml = `
+          <div style="font-weight: 600; color: #facc15; margin-bottom: 8px;">Generated Theoretical Concept:</div>
+          <div style="font-style: italic; background: rgba(250,204,21,0.05); padding: 12px; border-radius: 8px; border-left: 3px solid #facc15; margin-bottom: 12px; color: #f8fafc;">"${node.theory}"</div>
+          <div style="font-weight: 600; color: #ffffff; margin-bottom: 6px;">Mathematical Details:</div>
+          <p style="margin: 0; font-size:12px; color:#94a3b8;">Void segment coordinate: ${node.id.split('_')[1]}</p>
+          <p style="margin: 4px 0 0 0; font-size:12px; color:#94a3b8;">Projected coordinates - X: ${node.x.toFixed(4)} | Y: ${node.y.toFixed(4)} | Z: ${node.z.toFixed(4)}</p>
+        `;
+      } else if (node.type === 'boundary') {
+        bodyHtml = `
+          <div style="font-weight: 600; color: #34d399; margin-bottom: 8px;">Boundary Paper (Hop ${node.hop_index}):</div>
+          <div style="font-weight: 600; margin-bottom: 6px; color: #ffffff;">Abstract:</div>
+          <p style="margin:0; font-size: 13.5px; line-height: 1.5; color:#cbd5e1;">${node.details}</p>
+        `;
+      } else if (node.type === 'background') {
+        bodyHtml = `
+          <div style="font-weight: 600; color: #94a3b8; margin-bottom: 8px;">Background Literature:</div>
+          <div style="font-weight: 600; margin-bottom: 6px; color: #ffffff;">Abstract:</div>
+          <p style="margin:0; font-size: 13.5px; line-height: 1.5; color:#cbd5e1;">${node.details}</p>
+        `;
+      } else {
+        bodyHtml = `<p style="margin:0;">${node.details}</p>`;
+      }
+      
+      body.innerHTML = bodyHtml;
+      panel.style.display = 'block';
+    }
+    
+    function closeDetails() {
+      document.getElementById('detail-panel').style.display = 'none';
+    }
+    
+    function resetUI() {
+      closeDetails();
+      
+      // Hide results dashboard and controls
+      document.getElementById('result-dashboard').classList.remove('show');
+      document.getElementById('view-controls').style.display = 'none';
+      
+      // Clear graph container
+      document.getElementById('graph-container').innerHTML = '';
+      Graph = null;
+      graphData = null;
+      
+      // Show input panel and welcome screen
+      document.getElementById('welcome-screen').style.display = 'block';
+      document.getElementById('input-panel').style.display = 'block';
+      
+      // Clear inputs
+      document.getElementById('source').value = '';
+      document.getElementById('target').value = '';
+    }
+    
+    window.addEventListener('resize', () => Graph && Graph.width(window.innerWidth).height(window.innerHeight));
+  </script>
+</body>
+</html>

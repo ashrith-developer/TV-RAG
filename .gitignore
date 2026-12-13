@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+.ipynb_checkpoints/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Local secrets and configuration
+.env
+.env.*
+!.env.example
+
+# Large source datasets
+arxiv-metadata-oai-snapshot.json
+pubmed-metadata-oai-snapshot.json
+pubmed-dataset/
+
+# Generated results and local archives
+benchmark_results/
+visualization_results/
+__MACOSX/
+.DS_Store
+*.log
+

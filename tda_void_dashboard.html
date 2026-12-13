@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TDA Void RAG — Results Dashboard</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/3d-force-graph"></script>
+  <script src="https://unpkg.com/force-graph"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0c0f14;
+      --surface: #141a24;
+      --surface2: #1a2230;
+      --border: rgba(255,255,255,0.08);
+      --text: #e8edf4;
+      --muted: #8b9cb3;
+      --accent: #3b82f6;
+      --purple: #a78bfa;
+      --cyan: #22d3ee;
+      --gold: #fbbf24;
+      --green: #34d399;
+      --red: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'DM Sans', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      overflow: hidden;
+    }
+    .app {
+      display: grid;
+      grid-template-rows: 56px 1fr;
+      height: 100vh;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .topbar h1 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+    .topbar h1 span { color: var(--accent); }
+    .topbar-meta {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .badge-ok { background: rgba(52,211,153,0.15); color: var(--green); border: 1px solid rgba(52,211,153,0.35); }
+    .badge-fail { background: rgba(248,113,113,0.15); color: var(--red); border: 1px solid rgba(248,113,113,0.35); }
+    .main {
+      display: grid;
+      grid-template-columns: 380px 1fr 340px;
+      min-height: 0;
+    }
+    .panel {
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: var(--surface);
+    }
+    .panel:last-child { border-right: none; border-left: 1px solid var(--border); }
+    .panel-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+    .tabs {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+      padding: 0 8px;
+      gap: 4px;
+    }
+    .tab {
+      flex: 1;
+      padding: 10px 8px;
+      border: none;
+      background: none;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+    }
+    .tab.active { color: var(--text); border-bottom-color: var(--accent); }
+    .panel-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+    }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+    .domain-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .pill {
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .pill-src { background: rgba(167,139,250,0.12); color: var(--purple); }
+    .pill-tgt { background: rgba(34,211,238,0.12); color: var(--cyan); }
+    .arrow { color: var(--muted); }
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .stat {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .stat label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .stat value { font-size: 20px; font-weight: 700; margin-top: 4px; }
+    .hop-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 8px;
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    .hop-card:hover, .hop-card.active { border-color: var(--accent); }
+    .hop-card h4 { margin: 0 0 6px; font-size: 13px; }
+    .hop-card p { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
+    .hop-meta { font-size: 11px; color: var(--gold); margin-top: 8px; }
+    .framework-box {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      font-size: 13px;
+      line-height: 1.65;
+      color: #c5d0de;
+      white-space: pre-wrap;
+      max-height: 420px;
+      overflow-y: auto;
+    }
+    .paper-item {
+      font-size: 12px;
+      padding: 10px;
+      border-radius: 8px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      margin-bottom: 6px;
+      line-height: 1.4;
+      color: var(--muted);
+    }
+    .paper-item strong { color: var(--text); display: block; margin-bottom: 4px; }
+    #graph-wrap {
+      position: relative;
+      background: radial-gradient(ellipse at center, #121820 0%, var(--bg) 70%);
+      min-height: 0;
+    }
+    #graph-container { width: 100%; height: 100%; }
+    .graph-toolbar {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 6px;
+      background: rgba(20,26,36,0.92);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 10px;
+      z-index: 5;
+    }
+    .graph-toolbar button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .graph-toolbar button.active { background: var(--accent); color: #fff; }
+    .legend {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      background: rgba(20,26,36,0.9);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 11px;
+      z-index: 5;
+    }
+    .legend-item { display: flex; align-items: center; gap: 8px; margin: 4px 0; color: var(--muted); }
+    .dot { width: 10px; height: 10px; border-radius: 50%; }
+    .chart-box {
+      height: 140px;
+      margin-bottom: 16px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+    }
+    .chart-box h3 {
+      margin: 0 0 8px;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .detail-overlay {
+      display: none;
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 320px;
+      max-height: calc(100% - 24px);
+      overflow-y: auto;
+      background: rgba(20,26,36,0.96);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      z-index: 6;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+    .detail-overlay.open { display: block; }
+    .detail-overlay h3 { margin: 0 0 8px; font-size: 15px; }
+    .detail-close {
+      float: right;
+      border: none;
+      background: none;
+      color: var(--muted);
+      font-size: 20px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <h1><span>TDA</span> Void RAG Dashboard</h1>
+      <div class="topbar-meta">
+        <span id="corpus-stat"></span>
+        <span id="validation-badge"></span>
+      </div>
+    </header>
+    <div class="main">
+      <aside class="panel">
+        <div class="tabs">
+          <button class="tab active" data-tab="journey">Journey</button>
+          <button class="tab" data-tab="framework">Output</button>
+          <button class="tab" data-tab="papers">Papers</button>
+        </div>
+        <div class="panel-body">
+          <div id="pane-journey" class="tab-pane active">
+            <div class="domain-row">
+              <span class="pill pill-src" id="lbl-source"></span>
+              <span class="arrow">→</span>
+              <span class="pill pill-tgt" id="lbl-target"></span>
+            </div>
+            <div class="stat-grid" id="stat-grid"></div>
+            <div id="hops-list"></div>
+          </div>
+          <div id="pane-framework" class="tab-pane">
+            <div class="framework-box" id="framework-text"></div>
+          </div>
+          <div id="pane-papers" class="tab-pane">
+            <div id="papers-list"></div>
+          </div>
+        </div>
+      </aside>
+      <section id="graph-wrap">
+        <div class="legend">
+          <div class="legend-item"><span class="dot" style="background:#a78bfa"></span> Source</div>
+          <div class="legend-item"><span class="dot" style="background:#fbbf24"></span> Void / Hop</div>
+          <div class="legend-item"><span class="dot" style="background:#34d399"></span> Boundary paper</div>
+          <div class="legend-item"><span class="dot" style="background:#22d3ee"></span> Target</div>
+          <div class="legend-item"><span class="dot" style="background:#475569"></span> Background</div>
+        </div>
+        <div id="graph-container"></div>
+        <div class="graph-toolbar">
+          <button class="active" id="btn-3d">3D</button>
+          <button id="btn-2d">2D</button>
+          <button id="btn-bg">Hide background</button>
+          <button id="btn-reset">Reset view</button>
+        </div>
+        <div class="detail-overlay" id="detail-panel">
+          <button class="detail-close" onclick="closeDetail()">&times;</button>
+          <h3 id="detail-title"></h3>
+          <div id="detail-body"></div>
+        </div>
+      </section>
+      <aside class="panel">
+        <div class="panel-header">Metrics &amp; charts</div>
+        <div class="panel-body">
+          <div class="chart-box">
+            <h3>Path progression (source → target axis)</h3>
+            <canvas id="chart-progression"></canvas>
+          </div>
+          <div class="chart-box">
+            <h3>Void sparsity per hop</h3>
+            <canvas id="chart-sparsity"></canvas>
+          </div>
+          <div class="chart-box">
+            <h3>Boundary papers per hop</h3>
+            <canvas id="chart-boundaries"></canvas>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+  <script>
+    const graphData = __GRAPH_DATA__;
+    const runMeta = __RUN_META__;
+    const chartMetrics = __CHART_METRICS__;
+
+    document.getElementById('lbl-source').textContent = runMeta.source;
+    document.getElementById('lbl-target').textContent = runMeta.target;
+    document.getElementById('corpus-stat').textContent = runMeta.corpus_size + ' papers indexed';
+    document.getElementById('framework-text').textContent = runMeta.grand_framework;
+    document.getElementById('validation-badge').innerHTML = runMeta.is_valid
+      ? '<span class="badge badge-ok">Plausible</span>'
+      : '<span class="badge badge-fail">Implausible</span>';
+
+    const statGrid = document.getElementById('stat-grid');
+    [
+      ['Hops', runMeta.hop_count],
+      ['Avg sparsity', chartMetrics.avg_sparsity.toFixed(3)],
+      ['Coherence', chartMetrics.hop_coherence.toFixed(3)],
+      ['Progression', chartMetrics.path_score.toFixed(3)],
+    ].forEach(([l, v]) => {
+      statGrid.innerHTML += `<div class="stat"><label>${l}</label><div class="value">${v}</div></div>`;
+    });
+
+    const hopsList = document.getElementById('hops-list');
+    runMeta.hops.forEach(h => {
+      const el = document.createElement('div');
+      el.className = 'hop-card';
+      el.id = 'hop-card-' + h.hop_index;
+      el.innerHTML = `<h4>Hop ${h.hop_index}</h4><p>${h.theory.slice(0, 220)}${h.theory.length > 220 ? '…' : ''}</p><div class="hop-meta">Void sparsity: ${(h.void_sparsity || 0).toFixed(4)} · ${h.boundary_count} boundary papers</div>`;
+      el.onclick = () => focusHop(h.hop_index);
+      hopsList.appendChild(el);
+    });
+
+    const papersList = document.getElementById('papers-list');
+    runMeta.hops.forEach(h => {
+      h.boundary_titles.forEach((title, i) => {
+        papersList.innerHTML += `<div class="paper-item"><strong>Hop ${h.hop_index} · Paper ${i+1}</strong>${title.slice(0, 200)}${title.length > 200 ? '…' : ''}</div>`;
+      });
+    });
+
+    document.querySelectorAll('.tab').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('pane-' + btn.dataset.tab).classList.add('active');
+      };
+    });
+
+    Chart.defaults.color = '#8b9cb3';
+    Chart.defaults.borderColor = 'rgba(255,255,255,0.06)';
+    new Chart(document.getElementById('chart-progression'), {
+      type: 'line',
+      data: {
+        labels: chartMetrics.progression_labels,
+        datasets: [{
+          label: 'Position on bridge axis',
+          data: chartMetrics.progression_values,
+          borderColor: '#3b82f6',
+          backgroundColor: 'rgba(59,130,246,0.15)',
+          fill: true,
+          tension: 0.3,
+          pointRadius: 5,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: { y: { min: 0, max: 1, ticks: { stepSize: 0.25 } } },
+        plugins: { legend: { display: false } }
+      }
+    });
+    new Chart(document.getElementById('chart-sparsity'), {
+      type: 'bar',
+      data: {
+        labels: chartMetrics.sparsity_labels,
+        datasets: [{ label: 'L2 sparsity', data: chartMetrics.sparsity_values, backgroundColor: '#fbbf24' }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+    });
+    new Chart(document.getElementById('chart-boundaries'), {
+      type: 'bar',
+      data: {
+        labels: chartMetrics.boundary_labels,
+        datasets: [{ label: 'Papers', data: chartMetrics.boundary_counts, backgroundColor: '#34d399' }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+    });
+
+    const colors = { source: '#a78bfa', target: '#22d3ee', hop: '#fbbf24', boundary: '#34d399', background: '#475569' };
+    let Graph = null;
+    let dim = '3D';
+    let showBg = true;
+    function graphDataFiltered() {
+      if (showBg) return graphData;
+      const idSet = new Set(graphData.nodes.filter(n => n.type !== 'background').map(n => n.id));
+      return {
+        nodes: graphData.nodes.filter(n => n.type !== 'background'),
+        links: graphData.links.filter(l => {
+          const s = typeof l.source === 'object' ? l.source.id : l.source;
+          const t = typeof l.target === 'object' ? l.target.id : l.target;
+          return idSet.has(s) && idSet.has(t);
+        })
+      };
+    }
+
+    function initGraph() {
+      const el = document.getElementById('graph-container');
+      el.innerHTML = '';
+      const data = graphDataFiltered();
+      const opts = {
+        graphData: data,
+        nodeId: 'id',
+        nodeVal: n => ({ source: 14, target: 14, hop: 10, boundary: 6, background: 3 }[n.type] || 4),
+        nodeColor: n => colors[n.type] || '#fff',
+        nodeLabel: 'label',
+        linkColor: l => l.link_type === 'trajectory' ? '#fbbf24' : l.link_type === 'boundary' ? 'rgba(52,211,153,0.5)' : 'rgba(255,255,255,0.06)',
+        linkWidth: l => l.link_type === 'trajectory' ? 3 : l.link_type === 'boundary' ? 1.5 : 0.5,
+        linkDirectionalParticles: l => l.link_type === 'trajectory' ? 3 : 0,
+        linkDirectionalParticleWidth: 2,
+        onNodeClick: showDetail,
+      };
+      if (dim === '3D') {
+        Graph = ForceGraph3D()(el)
+          .graphData(data)
+          .nodeId('id')
+          .nodeVal(opts.nodeVal)
+          .nodeColor(opts.nodeColor)
+          .nodeLabel('label')
+          .linkColor(opts.linkColor)
+          .linkWidth(opts.linkWidth)
+          .linkDirectionalParticles(opts.linkDirectionalParticles)
+          .linkDirectionalParticleWidth(2)
+          .onNodeClick(showDetail);
+        setTimeout(() => Graph.cameraPosition({ z: 120 }, { x: 0, y: 0, z: 0 }, 800), 200);
+      } else {
+        Graph = ForceGraph()(el)
+          .graphData(data)
+          .nodeId('id')
+          .nodeVal(opts.nodeVal)
+          .nodeColor(opts.nodeColor)
+          .nodeLabel('label')
+          .linkColor(opts.linkColor)
+          .linkWidth(opts.linkWidth)
+          .linkDirectionalParticles(opts.linkDirectionalParticles)
+          .onNodeClick(showDetail);
+      }
+    }
+
+    document.getElementById('btn-3d').onclick = () => { dim = '3D'; document.getElementById('btn-3d').classList.add('active'); document.getElementById('btn-2d').classList.remove('active'); initGraph(); };
+    document.getElementById('btn-2d').onclick = () => { dim = '2D'; document.getElementById('btn-2d').classList.add('active'); document.getElementById('btn-3d').classList.remove('active'); initGraph(); };
+    document.getElementById('btn-bg').onclick = () => { showBg = !showBg; document.getElementById('btn-bg').textContent = showBg ? 'Hide background' : 'Show background'; initGraph(); };
+    document.getElementById('btn-reset').onclick = () => { if (dim === '3D') Graph.cameraPosition({ z: 120 }, { x: 0, y: 0, z: 0 }, 600); else Graph.zoomToFit(600); };
+
+    function focusHop(i) {
+      document.querySelectorAll('.hop-card').forEach(c => c.classList.remove('active'));
+      const card = document.getElementById('hop-card-' + i);
+      if (card) card.classList.add('active');
+      const n = graphData.nodes.find(x => x.id === 'hop_' + i);
+      if (n) showDetail(n);
+    }
+
+    function showDetail(node) {
+      const p = document.getElementById('detail-panel');
+      document.getElementById('detail-title').textContent = node.label || node.id;
+      let html = '';
+      if (node.type === 'hop') html = '<p><strong>Generated theory</strong></p><p style="color:#c5d0de">' + (node.theory || '') + '</p>';
+      else if (node.type === 'boundary' || node.type === 'background') html = '<p style="color:#8b9cb3;font-size:12px">' + (node.details || '').slice(0, 1200) + '</p>';
+      else html = '<p>' + (node.details || '') + '</p>';
+      document.getElementById('detail-body').innerHTML = html;
+      p.classList.add('open');
+    }
+    function closeDetail() { document.getElementById('detail-panel').classList.remove('open'); }
+
+    initGraph();
+    window.addEventListener('resize', () => Graph && Graph.width && Graph.width(document.getElementById('graph-wrap').clientWidth).height(document.getElementById('graph-wrap').clientHeight));
+  </script>
+</body>
+</html>

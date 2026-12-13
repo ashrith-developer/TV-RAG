@@ -1,0 +1,11 @@
+numpy
+faiss-cpu
+sentence-transformers
+groq
+tqdm
+rank-bm25
+ripser
+umap-learn
+scikit-learn
+matplotlib
+networkx

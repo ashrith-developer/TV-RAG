@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Topological Void RAG Traversal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Space+Grotesk:wght@400;600&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/3d-force-graph"></script>
+  <script src="https://unpkg.com/force-graph"></script>
+  <style>
+    body{margin:0;padding:0;overflow:hidden;background:#080b11;color:#e2e8f0;font-family:'Outfit',sans-serif}
+    #graph-container{width:100vw;height:100vh;position:absolute;top:0;left:0;z-index:1}
+    .dashboard{position:absolute;top:20px;left:20px;width:440px;max-height:calc(100vh - 40px);z-index:10;background:rgba(8,11,17,.85);backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.08);border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.6);display:flex;flex-direction:column;overflow:hidden}
+    .header{padding:24px;border-bottom:1px solid rgba(255,255,255,.08)}
+    .header h1{margin:0;font-family:'Space Grotesk',sans-serif;font-size:24px;font-weight:600;background:linear-gradient(135deg,#a78bfa,#38bdf8);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+    .header p{margin:6px 0 0;font-size:13px;color:#94a3b8}
+    .content-scroll{flex:1;overflow-y:auto;padding:20px}
+    .section-title{font-family:'Space Grotesk',sans-serif;font-size:13px;text-transform:uppercase;letter-spacing:1.5px;color:#38bdf8;margin:24px 0 12px;font-weight:600}
+    .section-title:first-of-type{margin-top:0}
+    .query-card{background:rgba(255,255,255,.02);border-radius:12px;padding:16px;border:1px solid rgba(255,255,255,.04)}
+    .trajectory-flow{display:flex;align-items:center;justify-content:space-between;margin:8px 0 12px}
+    .domain-badge{padding:6px 12px;border-radius:20px;font-size:12px;font-weight:600}
+    .domain-source{background:rgba(167,139,250,.15);color:#c084fc;border:1px solid rgba(167,139,250,.3)}
+    .domain-target{background:rgba(56,189,248,.15);color:#38bdf8;border:1px solid rgba(56,189,248,.3)}
+    .flow-arrow{color:#64748b;font-weight:bold}
+    .hop-item{background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.04);border-radius:12px;padding:14px;margin-bottom:10px;cursor:pointer;transition:.2s}
+    .hop-item:hover,.hop-item.active{background:rgba(56,189,248,.08);border-color:rgba(56,189,248,.4);transform:translateX(4px)}
+    .hop-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+    .hop-badge{background:rgba(234,179,8,.15);color:#facc15;border:1px solid rgba(234,179,8,.3);padding:2px 8px;border-radius:4px;font-size:10px;font-weight:600}
+    .hop-title{font-weight:600;font-size:14px;color:#f8fafc}
+    .hop-theory{font-size:13px;color:#94a3b8;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:4px}
+    .hop-item.active .hop-theory{-webkit-line-clamp:unset;color:#cbd5e1}
+    .detail-panel{position:absolute;top:20px;right:20px;width:400px;max-height:calc(100vh - 40px);overflow-y:auto;background:rgba(8,11,17,.85);backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:24px;box-shadow:0 12px 40px rgba(0,0,0,.6);z-index:10;display:none}
+    .detail-type{font-size:10px;text-transform:uppercase;font-weight:600;letter-spacing:1px;padding:3px 8px;border-radius:4px}
+    .type-source{background:rgba(167,139,250,.2);color:#c084fc}
+    .type-target{background:rgba(56,189,248,.2);color:#38bdf8}
+    .type-hop{background:rgba(250,204,21,.2);color:#facc15}
+    .type-boundary{background:rgba(52,211,153,.2);color:#34d399}
+    .type-background{background:rgba(148,163,184,.2);color:#94a3b8}
+    .detail-title{font-family:'Space Grotesk',sans-serif;font-size:18px;font-weight:600;margin:0;color:#fff;line-height:1.4}
+    .detail-body{font-size:13.5px;color:#cbd5e1;line-height:1.6}
+    .btn-close{background:none;border:none;color:#64748b;cursor:pointer;font-size:20px;padding:0}
+    .controls{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);z-index:10;display:flex;gap:12px;background:rgba(8,11,17,.6);backdrop-filter:blur(10px);padding:8px 18px;border-radius:30px;border:1px solid rgba(255,255,255,.08)}
+    .btn-control{background:none;border:none;color:#94a3b8;cursor:pointer;font-size:13px;font-weight:600;padding:6px 14px;border-radius:20px}
+    .btn-control.active{color:#080b11;background:#38bdf8}
+    .framework-card{background:linear-gradient(135deg,rgba(56,189,248,.04),rgba(167,139,250,.04));border:1px solid rgba(56,189,248,.15);border-radius:12px;padding:16px;margin-top:10px}
+    .framework-text{font-size:13.5px;color:#cbd5e1;line-height:1.65;white-space:pre-line}
+    .status-validated{background:rgba(16,185,129,.15);color:#34d399;border:1px solid rgba(16,185,129,.3);display:inline-flex;padding:4px 10px;border-radius:20px;font-size:11px;font-weight:600}
+    .status-invalidated{background:rgba(239,68,68,.15);color:#f87171;border:1px solid rgba(239,68,68,.3);display:inline-flex;padding:4px 10px;border-radius:20px;font-size:11px;font-weight:600}
+  </style>
+</head>
+<body>
+  <div id="graph-container"></div>
+  <div class="dashboard">
+    <div class="header">
+      <h1>Topological Void RAG</h1>
+      <p>Scientific Literature Geodesic Traversal</p>
+    </div>
+    <div class="content-scroll">
+      <div class="section-title">Query Trajectory</div>
+      <div class="query-card">
+        <div class="trajectory-flow">
+          <span class="domain-badge domain-source" id="val-source"></span>
+          <span class="flow-arrow">&rarr;</span>
+          <span class="domain-badge domain-target" id="val-target"></span>
+        </div>
+        <div id="val-status"></div>
+      </div>
+      <div class="section-title">Traversal Steps</div>
+      <div id="hops-list"></div>
+      <div class="section-title">Grand Unified Framework</div>
+      <div class="framework-card"><div class="framework-text" id="val-framework"></div></div>
+    </div>
+  </div>
+  <div class="detail-panel" id="detail-panel">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px">
+      <span class="detail-type" id="node-type">NODE</span>
+      <button class="btn-close" onclick="closeDetails()">&times;</button>
+    </div>
+    <h3 class="detail-title" id="node-title">Title</h3>
+    <hr style="border:none;border-top:1px solid rgba(255,255,255,.08);margin:12px 0">
+    <div class="detail-body" id="node-body"></div>
+  </div>
+  <div class="controls">
+    <button class="btn-control active" id="btn-3d" onclick="setDimension('3D')">3D Galaxy</button>
+    <button class="btn-control" id="btn-2d" onclick="setDimension('2D')">2D Map</button>
+    <button class="btn-control" onclick="resetCamera()">Reset View</button>
+  </div>
+  <script>
+    const graphData = GRAPH_DATA_PLACEHOLDER;
+    const traversalHistory = TRAVERSAL_HISTORY_PLACEHOLDER;
+    const grandFramework = GRAND_FRAMEWORK_PLACEHOLDER;
+    const validationStatus = VALIDATION_STATUS_PLACEHOLDER;
+    document.getElementById('val-source').innerText = traversalHistory.source.text;
+    document.getElementById('val-target').innerText = traversalHistory.target.text;
+    document.getElementById('val-framework').innerText = grandFramework;
+    const statusEl = document.getElementById('val-status');
+    if (validationStatus.is_valid) {
+      statusEl.innerHTML = `<span class="status-validated">● Verified Plausible</span><p style="font-size:12px;color:#94a3b8;margin:6px 0 0">${validationStatus.text}</p>`;
+    } else {
+      statusEl.innerHTML = `<span class="status-invalidated">● Invalidation Warning</span><p style="font-size:12px;color:#f87171;margin:6px 0 0">${validationStatus.text}</p>`;
+    }
+    const hopsList = document.getElementById('hops-list');
+    traversalHistory.hops.forEach(hop => {
+      const hopEl = document.createElement('div');
+      hopEl.className = 'hop-item';
+      hopEl.id = `hop-item-${hop.hop_index}`;
+      hopEl.onclick = () => focusHop(hop.hop_index);
+      hopEl.innerHTML = `<div class="hop-header"><span class="hop-title">Step ${hop.hop_index}: Literature Void</span><span class="hop-badge">Hop ${hop.hop_index}</span></div><div class="hop-theory">${hop.theory}</div>`;
+      hopsList.appendChild(hopEl);
+    });
+    let currentDimension = '3D';
+    let Graph = null;
+    const colors = {source:'#a78bfa',target:'#38bdf8',hop:'#facc15',boundary:'#34d399',background:'#475569'};
+    function initGraph(dim) {
+      const container = document.getElementById('graph-container');
+      container.innerHTML = '';
+      const common = {
+        graphData, nodeId:'id',
+        nodeVal: n => ({source:16,target:16,hop:12,boundary:8,background:4}[n.type]||4),
+        nodeColor: n => colors[n.type]||'#fff',
+        nodeLabel: 'label',
+        linkColor: l => l.link_type==='trajectory'?'#eab308':l.link_type==='boundary'?'rgba(52,211,153,.4)':'rgba(255,255,255,.08)',
+        linkWidth: l => l.link_type==='trajectory'?3.5:l.link_type==='boundary'?1.5:0.8,
+        linkDirectionalParticles: l => l.link_type==='trajectory'?4:0,
+        linkDirectionalParticleSpeed: 0.015,
+        linkDirectionalParticleWidth: 3,
+        linkDirectionalParticleColor: ()=>'#facc15',
+        onNodeClick: showDetails,
+        onNodeHover: n => { container.style.cursor = n?'pointer':'default'; }
+      };
+      if (dim==='3D') {
+        Graph = ForceGraph3D()(container).graphData(graphData).nodeId(common.nodeId).nodeVal(common.nodeVal)
+          .nodeColor(common.nodeColor).nodeLabel(common.nodeLabel).linkColor(common.linkColor).linkWidth(common.linkWidth)
+          .linkDirectionalParticles(common.linkDirectionalParticles).linkDirectionalParticleSpeed(common.linkDirectionalParticleSpeed)
+          .linkDirectionalParticleWidth(common.linkDirectionalParticleWidth).linkDirectionalParticleColor(common.linkDirectionalParticleColor)
+          .onNodeClick(common.onNodeClick).onNodeHover(common.onNodeHover);
+        setTimeout(()=>Graph.cameraPosition({z:150},{x:0,y:0,z:0},1000),300);
+      } else {
+        Graph = ForceGraph()(container).graphData(graphData).nodeId(common.nodeId).nodeVal(n=>common.nodeVal(n)*0.7)
+          .nodeColor(common.nodeColor).nodeLabel(common.nodeLabel).linkColor(common.linkColor).linkWidth(common.linkWidth)
+          .linkDirectionalParticles(common.linkDirectionalParticles).linkDirectionalParticleSpeed(common.linkDirectionalParticleSpeed)
+          .linkDirectionalParticleWidth(common.linkDirectionalParticleWidth).linkDirectionalParticleColor(common.linkDirectionalParticleColor)
+          .onNodeClick(common.onNodeClick).onNodeHover(common.onNodeHover);
+      }
+    }
+    function setDimension(dim) {
+      if (dim===currentDimension) return;
+      currentDimension = dim;
+      document.getElementById('btn-3d').classList.toggle('active', dim==='3D');
+      document.getElementById('btn-2d').classList.toggle('active', dim==='2D');
+      initGraph(dim);
+    }
+    function resetCamera() {
+      if (currentDimension==='3D') Graph.cameraPosition({x:0,y:0,z:150},{x:0,y:0,z:0},800);
+      else Graph.zoomToFit(800);
+    }
+    function focusHop(hopIndex) {
+      document.querySelectorAll('.hop-item').forEach(el=>el.classList.remove('active'));
+      document.getElementById(`hop-item-${hopIndex}`).classList.add('active');
+      const hopNode = graphData.nodes.find(n=>n.id===`hop_${hopIndex}`);
+      if (hopNode) {
+        showDetails(hopNode);
+        if (currentDimension==='3D') {
+          const d=50, r=1+d/Math.hypot(hopNode.x,hopNode.y,hopNode.z);
+          Graph.cameraPosition({x:hopNode.x*r,y:hopNode.y*r,z:hopNode.z*r},{x:hopNode.x,y:hopNode.y,z:hopNode.z},1200);
+        } else { Graph.centerAt(hopNode.x,hopNode.y,1000); Graph.zoom(4,1000); }
+      }
+    }
+    function showDetails(node) {
+      const panel = document.getElementById('detail-panel');
+      document.getElementById('node-type').className = `detail-type type-${node.type}`;
+      document.getElementById('node-type').innerText = node.type.toUpperCase();
+      document.getElementById('node-title').innerText = node.label;
+      let html = '';
+      if (node.type==='hop') {
+        html = `<div style="font-weight:600;color:#facc15;margin-bottom:8px">Generated Theoretical Concept:</div><div style="font-style:italic;background:rgba(250,204,21,.05);padding:12px;border-radius:8px;border-left:3px solid #facc15;margin-bottom:12px;color:#f8fafc">"${node.theory}"</div><p style="font-size:12px;color:#94a3b8">X:${node.x.toFixed(3)} Y:${node.y.toFixed(3)} Z:${node.z.toFixed(3)}</p>`;
+      } else if (node.type==='boundary'||node.type==='background') {
+        html = `<p style="margin:0">${node.details||''}</p>`;
+      } else { html = `<p>${node.details||''}</p>`; }
+      document.getElementById('node-body').innerHTML = html;
+      panel.style.display = 'block';
+    }
+    function closeDetails() { document.getElementById('detail-panel').style.display='none'; }
+    window.addEventListener('resize', ()=>Graph&&Graph.width&&Graph.width(window.innerWidth).height(window.innerHeight));
+    initGraph('3D');
+  </script>
+</body>
+</html>
